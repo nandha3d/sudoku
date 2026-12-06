@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Sudoku Arena</string>
+    <string name="auth_tagline">Real-time multiplayer Sudoku across any network</string>
+    <string name="auth_subtitle">Race friends head-to-head, solve together in Co-op, climb global leaderboards, and chat live.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_signing_in">Signing in…</string>
+
+    <string name="nav_play">Play</string>
+    <string name="nav_arena">Friends</string>
+    <string name="nav_ranks">Ranks</string>
+    <string name="nav_chat">Chat</string>
+
+    <string name="action_new_game">New Puzzle</string>
+    <string name="action_resume_game">Resume</string>
+    <string name="action_create_room">Create Room</string>
+    <string name="action_join_room">Join with Code</string>
+    <string name="action_start_match">Start Match</string>
+    <string name="action_copy_code">Copy Code</string>
+    <string name="action_share_chat">Post in LFG Chat</string>
+    <string name="action_sign_out">Sign Out</string>
+
+    <string name="tool_undo">Undo</string>
+    <string name="tool_erase">Erase</string>
+    <string name="tool_notes">Notes</string>
+    <string name="tool_auto_notes">Auto</string>
+    <string name="tool_hint">Hint</string>
+</resources>

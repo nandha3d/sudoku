@@ -1,0 +1,6 @@
+{
+  "name": "Sudoku Arena",
+  "description": "Multiplayer Sudoku game with friends over any network, multiple hard difficulty levels, intelligent step-by-step hints, global leaderboards, and real-time global chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

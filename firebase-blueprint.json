@@ -1,0 +1,399 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile and career Sudoku statistics owned by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the player."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown in rooms, leaderboards, and chat (1-40 chars)."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total Sudoku games started or completed."
+        },
+        "gamesWon": {
+          "type": "integer",
+          "description": "Total Sudoku games solved successfully."
+        },
+        "multiplayerWins": {
+          "type": "integer",
+          "description": "Total multiplayer matches won."
+        },
+        "currentStreak": {
+          "type": "integer",
+          "description": "Current consecutive win streak."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Best consecutive win streak."
+        },
+        "totalScore": {
+          "type": "integer",
+          "description": "Cumulative career arena rating points."
+        },
+        "hintsUsedTotal": {
+          "type": "integer",
+          "description": "Lifetime hints consumed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on updates."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "gamesPlayed",
+        "gamesWon",
+        "multiplayerWins",
+        "currentStreak",
+        "bestStreak",
+        "totalScore",
+        "hintsUsedTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedGame": {
+      "title": "SavedGame",
+      "description": "Cloud-synced solo Sudoku game progress owned by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["CLASSIC", "HARD", "EXPERT", "MASTER", "EXTREME"],
+          "description": "Sudoku puzzle difficulty tier."
+        },
+        "puzzle": {
+          "type": "string",
+          "description": "81-character initial clue grid (0 for empty, 1-9 for clues)."
+        },
+        "solution": {
+          "type": "string",
+          "description": "81-character unique solved grid (1-9)."
+        },
+        "boardState": {
+          "type": "string",
+          "description": "81-character current player grid (0-9)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Serialized pencil-mark candidate bits separated by commas."
+        },
+        "elapsedSec": {
+          "type": "integer",
+          "description": "Elapsed game timer in seconds."
+        },
+        "mistakes": {
+          "type": "integer",
+          "description": "Number of mistakes made in this game."
+        },
+        "hintsUsed": {
+          "type": "integer",
+          "description": "Number of hints used in this game."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "COMPLETED", "FAILED"],
+          "description": "Lifecycle status of the solo game."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "difficulty",
+        "puzzle",
+        "solution",
+        "boardState",
+        "notes",
+        "elapsedSec",
+        "mistakes",
+        "hintsUsed",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MultiplayerRoom": {
+      "title": "MultiplayerRoom",
+      "description": "Real-time cross-network multiplayer Sudoku room supporting Versus Race and Co-op modes.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric shareable room code matching document ID."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase UID of the room creator."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the host."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["VERSUS", "COOP"],
+          "description": "Multiplayer mode: VERSUS race or COOP shared board."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["CLASSIC", "HARD", "EXPERT", "MASTER", "EXTREME"],
+          "description": "Puzzle difficulty tier."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC", "PRIVATE"],
+          "description": "Whether the room appears in the public lobby browser or is invite-only via room code."
+        },
+        "openLobbyKey": {
+          "type": "string",
+          "enum": ["PUBLIC_WAITING", "CLOSED"],
+          "description": "Single-field index key for querying open public waiting rooms without composite indexes."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["WAITING", "PLAYING", "FINISHED"],
+          "description": "Match lifecycle state."
+        },
+        "puzzle": {
+          "type": "string",
+          "description": "81-character initial Sudoku clues."
+        },
+        "solution": {
+          "type": "string",
+          "description": "81-character complete solution."
+        },
+        "boardState": {
+          "type": "string",
+          "description": "81-character shared grid state used in COOP mode."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of up to 4 participant UIDs."
+        },
+        "playerNames": {
+          "type": "object",
+          "description": "Map of UID to displayName for participants."
+        },
+        "playerProgress": {
+          "type": "object",
+          "description": "Map of UID to count of correctly filled cells (0-81)."
+        },
+        "playerMistakes": {
+          "type": "object",
+          "description": "Map of UID to mistake count."
+        },
+        "playerHints": {
+          "type": "object",
+          "description": "Map of UID to hints used."
+        },
+        "playerFinishSec": {
+          "type": "object",
+          "description": "Map of UID to completion seconds (-1 if still playing)."
+        },
+        "lastMoveBy": {
+          "type": "string",
+          "description": "Display name of the last player who placed a cell in COOP mode."
+        },
+        "lastMoveIndex": {
+          "type": "integer",
+          "description": "Cell index (0-80, or -1) of the most recent COOP move."
+        },
+        "winnerUid": {
+          "type": "string",
+          "description": "UID of the winner (or COOP_TEAM) when finished."
+        },
+        "winnerName": {
+          "type": "string",
+          "description": "Display name of the winner when finished."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "mode",
+        "difficulty",
+        "visibility",
+        "openLobbyKey",
+        "status",
+        "puzzle",
+        "solution",
+        "boardState",
+        "memberUids",
+        "playerNames",
+        "playerProgress",
+        "playerMistakes",
+        "playerHints",
+        "playerFinishSec",
+        "lastMoveBy",
+        "lastMoveIndex",
+        "winnerUid",
+        "winnerName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public player leaderboard record partitioned by difficulty tier.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Player UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name (1-40 chars)."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["CLASSIC", "HARD", "EXPERT", "MASTER", "EXTREME", "ALL"],
+          "description": "Difficulty partition matching parent path."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Best or cumulative ranking score."
+        },
+        "bestTimeSec": {
+          "type": "integer",
+          "description": "Fastest completion time in seconds."
+        },
+        "gamesWon": {
+          "type": "integer",
+          "description": "Total wins in this tier."
+        },
+        "multiplayerWins": {
+          "type": "integer",
+          "description": "Total multiplayer wins."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Best win streak."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "difficulty",
+        "score",
+        "bestTimeSec",
+        "gamesWon",
+        "multiplayerWins",
+        "bestStreak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time global chat message in a public Sudoku channel.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Author Firebase UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Author display name (1-40 chars)."
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["GLOBAL", "STRATEGY", "LFG"],
+          "description": "Public chat channel matching parent path."
+        },
+        "text": {
+          "type": "string",
+          "description": "Chat message body (1-300 chars)."
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Optional 6-character multiplayer room code invite attached to message (empty string if none)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "channel",
+        "text",
+        "roomCode",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile and lifetime career stats."
+    },
+    "/users/{userId}/saved_games/{gameId}": {
+      "schema": { "$ref": "#/entities/SavedGame" },
+      "description": "User-owned cloud-synced solo Sudoku games."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MultiplayerRoom" },
+      "description": "Cross-network real-time multiplayer Sudoku rooms (Versus & Co-op)."
+    },
+    "/leaderboards/{difficulty}/entries/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard entries partitioned by difficulty tier."
+    },
+    "/chat_channels/{channelId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time global chat messages partitioned by channel (GLOBAL, STRATEGY, LFG)."
+    }
+  }
+}

@@ -1,0 +1,393 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDifficulty(diff) {
+      return diff in ['CLASSIC', 'HARD', 'EXPERT', 'MASTER', 'EXTREME'];
+    }
+
+    function isValidLeaderboardTier(tier) {
+      return tier in ['CLASSIC', 'HARD', 'EXPERT', 'MASTER', 'EXTREME', 'ALL'];
+    }
+
+    function isValidChatChannel(channel) {
+      return channel in ['GLOBAL', 'STRATEGY', 'LFG'];
+    }
+
+    function isValidGridString(s) {
+      return s is string && s.size() == 81 && s.matches('^[0-9]{81}$');
+    }
+
+    function isValidSolutionString(s) {
+      return s is string && s.size() == 81 && s.matches('^[1-9]{81}$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000 &&
+             data.gamesWon is int && data.gamesWon >= 0 && data.gamesWon <= 1000000 &&
+             data.multiplayerWins is int && data.multiplayerWins >= 0 && data.multiplayerWins <= 1000000 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 100000 &&
+             data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000 &&
+             data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 100000000 &&
+             data.hintsUsedTotal is int && data.hintsUsedTotal >= 0 && data.hintsUsedTotal <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavedGame(data, ownerUid) {
+      return data.userId is string && data.userId == ownerUid && data.userId == request.auth.uid &&
+             isValidDifficulty(data.difficulty) &&
+             isValidGridString(data.puzzle) &&
+             isValidSolutionString(data.solution) &&
+             isValidGridString(data.boardState) &&
+             data.notes is string && data.notes.size() <= 2000 &&
+             data.elapsedSec is int && data.elapsedSec >= 0 && data.elapsedSec <= 864000 &&
+             data.mistakes is int && data.mistakes >= 0 && data.mistakes <= 100 &&
+             data.hintsUsed is int && data.hintsUsed >= 0 && data.hintsUsed <= 81 &&
+             data.status in ['ACTIVE', 'COMPLETED', 'FAILED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMultiplayerRoom(data, roomId) {
+      return isValidRoomCode(data.roomCode) && data.roomCode == roomId &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40 &&
+             data.mode in ['VERSUS', 'COOP'] &&
+             isValidDifficulty(data.difficulty) &&
+             data.visibility in ['PUBLIC', 'PRIVATE'] &&
+             data.openLobbyKey in ['PUBLIC_WAITING', 'CLOSED'] &&
+             data.status in ['WAITING', 'PLAYING', 'FINISHED'] &&
+             isValidGridString(data.puzzle) &&
+             isValidSolutionString(data.solution) &&
+             isValidGridString(data.boardState) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 4 &&
+             data.memberUids[0] is string &&
+             data.playerNames is map && data.playerNames.size() >= 1 && data.playerNames.size() <= 4 &&
+             data.playerProgress is map && data.playerProgress.size() >= 1 && data.playerProgress.size() <= 4 &&
+             data.playerMistakes is map && data.playerMistakes.size() >= 1 && data.playerMistakes.size() <= 4 &&
+             data.playerHints is map && data.playerHints.size() >= 1 && data.playerHints.size() <= 4 &&
+             data.playerFinishSec is map && data.playerFinishSec.size() >= 1 && data.playerFinishSec.size() <= 4 &&
+             data.lastMoveBy is string && data.lastMoveBy.size() <= 40 &&
+             data.lastMoveIndex is int && data.lastMoveIndex >= -1 && data.lastMoveIndex <= 80 &&
+             data.winnerUid is string && data.winnerUid.size() <= 128 &&
+             data.winnerName is string && data.winnerName.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data, tier, ownerUid) {
+      return data.userId is string && data.userId == ownerUid && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             isValidLeaderboardTier(data.difficulty) && data.difficulty == tier &&
+             data.score is int && data.score >= 0 && data.score <= 100000000 &&
+             data.bestTimeSec is int && data.bestTimeSec >= 0 && data.bestTimeSec <= 864000 &&
+             data.gamesWon is int && data.gamesWon >= 0 && data.gamesWon <= 1000000 &&
+             data.multiplayerWins is int && data.multiplayerWins >= 0 && data.multiplayerWins <= 1000000 &&
+             data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, channelId) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             isValidChatChannel(data.channel) && data.channel == channelId &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 300 &&
+             data.roomCode is string && (data.roomCode.size() == 0 || isValidRoomCode(data.roomCode)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- 1. PRIVATE USER PROFILES & SAVED SOLO GAMES ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'gamesPlayed', 'gamesWon',
+                         'multiplayerWins', 'currentStreak', 'bestStreak',
+                         'totalScore', 'hintsUsedTotal', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'gamesPlayed', 'gamesWon',
+                         'multiplayerWins', 'currentStreak', 'bestStreak',
+                         'totalScore', 'hintsUsedTotal', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'gamesPlayed', 'gamesWon', 'multiplayerWins',
+                         'currentStreak', 'bestStreak', 'totalScore', 'hintsUsedTotal', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /saved_games/{gameId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(gameId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(gameId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'difficulty', 'puzzle', 'solution', 'boardState',
+                           'notes', 'elapsedSec', 'mistakes', 'hintsUsed', 'status',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'difficulty', 'puzzle', 'solution', 'boardState',
+                           'notes', 'elapsedSec', 'mistakes', 'hintsUsed', 'status',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSavedGame(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(gameId) &&
+                         isValidSavedGame(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().puzzle == existing().puzzle &&
+                         incoming().solution == existing().solution &&
+                         incoming().difficulty == existing().difficulty &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status == 'ACTIVE' &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'boardState', 'notes', 'elapsedSec', 'mistakes',
+                           'hintsUsed', 'status', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(gameId);
+      }
+    }
+
+    // --- 2. REAL-TIME MULTIPLAYER ROOMS ---
+
+    function roomImmutableFieldsPreserved() {
+      return incoming().roomCode == existing().roomCode &&
+             incoming().hostUid == existing().hostUid &&
+             incoming().hostName == existing().hostName &&
+             incoming().mode == existing().mode &&
+             incoming().difficulty == existing().difficulty &&
+             incoming().visibility == existing().visibility &&
+             incoming().puzzle == existing().puzzle &&
+             incoming().solution == existing().solution &&
+             incoming().createdAt == existing().createdAt;
+    }
+
+    function isRoomJoinAction() {
+      return existing().status == 'WAITING' &&
+             incoming().status == 'WAITING' &&
+             !(request.auth.uid in existing().memberUids) &&
+             existing().memberUids.size() < 4 &&
+             request.auth.uid in incoming().memberUids &&
+             incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+             incoming().memberUids.hasAll(existing().memberUids) &&
+             incoming().playerNames.diff(existing().playerNames).affectedKeys().hasOnly([request.auth.uid]) &&
+             incoming().playerProgress.diff(existing().playerProgress).affectedKeys().hasOnly([request.auth.uid]) &&
+             incoming().playerMistakes.diff(existing().playerMistakes).affectedKeys().hasOnly([request.auth.uid]) &&
+             incoming().playerHints.diff(existing().playerHints).affectedKeys().hasOnly([request.auth.uid]) &&
+             incoming().playerFinishSec.diff(existing().playerFinishSec).affectedKeys().hasOnly([request.auth.uid]) &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'memberUids', 'playerNames', 'playerProgress', 'playerMistakes',
+               'playerHints', 'playerFinishSec', 'updatedAt'
+             ]);
+    }
+
+    function isHostStartMatchAction() {
+      return existing().status == 'WAITING' &&
+             incoming().status == 'PLAYING' &&
+             incoming().openLobbyKey == 'CLOSED' &&
+             request.auth.uid == existing().hostUid &&
+             incoming().memberUids.size() >= 1 &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'status', 'openLobbyKey', 'updatedAt'
+             ]);
+    }
+
+    function isVersusProgressAction() {
+      return existing().status == 'PLAYING' &&
+             existing().mode == 'VERSUS' &&
+             request.auth.uid in existing().memberUids &&
+             incoming().status in ['PLAYING', 'FINISHED'] &&
+             incoming().playerProgress.diff(existing().playerProgress).affectedKeys().hasOnly([request.auth.uid]) &&
+             incoming().playerMistakes.diff(existing().playerMistakes).affectedKeys().hasOnly([request.auth.uid]) &&
+             incoming().playerHints.diff(existing().playerHints).affectedKeys().hasOnly([request.auth.uid]) &&
+             incoming().playerFinishSec.diff(existing().playerFinishSec).affectedKeys().hasOnly([request.auth.uid]) &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'playerProgress', 'playerMistakes', 'playerHints', 'playerFinishSec',
+               'status', 'winnerUid', 'winnerName', 'updatedAt'
+             ]);
+    }
+
+    function isCoopMoveAction() {
+      return existing().status == 'PLAYING' &&
+             existing().mode == 'COOP' &&
+             request.auth.uid in existing().memberUids &&
+             incoming().status in ['PLAYING', 'FINISHED'] &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'boardState', 'playerProgress', 'playerMistakes', 'playerHints',
+               'playerFinishSec', 'lastMoveBy', 'lastMoveIndex',
+               'status', 'winnerUid', 'winnerName', 'updatedAt'
+             ]);
+    }
+
+    match /rooms/{roomId} {
+      // Any authenticated user knowing the 6-char room code can fetch to inspect & join
+      allow get: if isSignedIn() && isValidRoomCode(roomId);
+
+      // List strictly scoped to either rooms the user belongs to OR open public waiting rooms
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.memberUids ||
+        resource.data.openLobbyKey == 'PUBLIC_WAITING'
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidRoomCode(roomId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'WAITING' &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().winnerUid == '' &&
+                       incoming().winnerName == '' &&
+                       incoming().openLobbyKey == (incoming().visibility == 'PUBLIC' ? 'PUBLIC_WAITING' : 'CLOSED') &&
+                       incoming().keys().hasAll([
+                         'roomCode', 'hostUid', 'hostName', 'mode', 'difficulty',
+                         'visibility', 'openLobbyKey', 'status', 'puzzle', 'solution',
+                         'boardState', 'memberUids', 'playerNames', 'playerProgress',
+                         'playerMistakes', 'playerHints', 'playerFinishSec',
+                         'lastMoveBy', 'lastMoveIndex', 'winnerUid', 'winnerName',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'roomCode', 'hostUid', 'hostName', 'mode', 'difficulty',
+                         'visibility', 'openLobbyKey', 'status', 'puzzle', 'solution',
+                         'boardState', 'memberUids', 'playerNames', 'playerProgress',
+                         'playerMistakes', 'playerHints', 'playerFinishSec',
+                         'lastMoveBy', 'lastMoveIndex', 'winnerUid', 'winnerName',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidMultiplayerRoom(incoming(), roomId);
+
+      // Terminal State Locking: once FINISHED, no further updates are permitted
+      allow update: if isSignedIn() &&
+                       isValidRoomCode(roomId) &&
+                       isValidMultiplayerRoom(incoming(), roomId) &&
+                       roomImmutableFieldsPreserved() &&
+                       existing().status != 'FINISHED' && (
+                         isRoomJoinAction() ||
+                         isHostStartMatchAction() ||
+                         isVersusProgressAction() ||
+                         isCoopMoveAction()
+                       );
+
+      // Only host may delete an unfinished waiting room
+      allow delete: if isSignedIn() &&
+                       isValidRoomCode(roomId) &&
+                       existing().hostUid == request.auth.uid &&
+                       existing().status == 'WAITING';
+    }
+
+    // --- 3. GLOBAL LEADERBOARDS (PARTITIONED BY DIFFICULTY TIER) ---
+
+    match /leaderboards/{difficulty}/entries/{userId} {
+      allow get: if isSignedIn() && isValidLeaderboardTier(difficulty) && isValidId(userId);
+      allow list: if isSignedIn() && isValidLeaderboardTier(difficulty);
+
+      allow create: if isOwner(userId) &&
+                       isValidLeaderboardTier(difficulty) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'difficulty', 'score', 'bestTimeSec',
+                         'gamesWon', 'multiplayerWins', 'bestStreak', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'difficulty', 'score', 'bestTimeSec',
+                         'gamesWon', 'multiplayerWins', 'bestStreak', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidLeaderboardEntry(incoming(), difficulty, userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidLeaderboardTier(difficulty) &&
+                       isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming(), difficulty, userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().difficulty == existing().difficulty &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'score', 'bestTimeSec', 'gamesWon',
+                         'multiplayerWins', 'bestStreak', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidLeaderboardTier(difficulty) && isValidId(userId);
+    }
+
+    // --- 4. GLOBAL CHAT SYSTEM (PARTITIONED BY PUBLIC CHANNEL) ---
+
+    match /chat_channels/{channelId}/messages/{messageId} {
+      allow get: if isSignedIn() && isValidChatChannel(channelId) && isValidId(messageId);
+      allow list: if isSignedIn() && isValidChatChannel(channelId);
+
+      allow create: if isSignedIn() &&
+                       isValidChatChannel(channelId) &&
+                       isValidId(messageId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'channel', 'text', 'roomCode', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'channel', 'text', 'roomCode', 'createdAt'
+                       ]) &&
+                       isValidChatMessage(incoming(), channelId);
+
+      // Chat messages are immutable once posted; authors may delete their own messages
+      allow update: if false;
+      allow delete: if isSignedIn() &&
+                       isValidChatChannel(channelId) &&
+                       isValidId(messageId) &&
+                       existing().userId == request.auth.uid;
+    }
+  }
+}
